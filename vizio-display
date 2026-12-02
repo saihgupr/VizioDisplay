@@ -7,7 +7,8 @@
 #   vizio-display power-on   full TV power on (slow boot)
 #   vizio-display power-off  full TV standby (slow boot next time)
 #   vizio-display toggle     press power (full standby/toggle)
-#   vizio-display restart    power off, wait, power back on (clean reboot)
+#   vizio-display restart    power off then on (quick, no full boot)
+#   vizio-display reboot     Vizio's own "Reboot TV" (soft power cycle, shows logo)
 #   vizio-display blank      alias for off
 #   vizio-display wake       alias for on
 #
@@ -19,7 +20,7 @@ VIZAIO="${VIZAIO:-$HOME/.local/bin/vizaio}"
 DEVICE="${VIZIO_DEVICE:-vizio}"
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
   printf 'Backed by vizaio with the saved device alias in\n~/Library/Application Support/vizaio/config.toml (mode 0600).\n'
 }
 
@@ -59,6 +60,53 @@ wait_state() {
     waited=$((waited + 2))
   done
   return 1
+}
+
+wait_not_on() {
+  # wait_not_on <timeout-seconds>; returns 0 once the panel stops reporting on.
+  local timeout="$1" waited=0 state
+  while [ "$waited" -lt "$timeout" ]; do
+    state="$("$VIZAIO" --device "$DEVICE" power state 2>/dev/null || echo unreachable)"
+    [ "$state" != "on" ] && return 0
+    sleep 2
+    waited=$((waited + 2))
+  done
+  return 1
+}
+
+send_action() {
+  # send_action <category> <name>. Prints "missing" when the leaf does not
+  # exist on this firmware; any other error is tolerated, because a reboot
+  # drops the socket mid-request (that is the set going down, not a failure).
+  local out
+  if out="$("$VIZAIO" --device "$DEVICE" settings action "$1" "$2" 2>&1)"; then
+    return 0
+  fi
+  case "$out" in
+    *"URI not found"*) echo missing; return 1 ;;
+  esac
+  return 0
+}
+
+reboot_tv() {
+  echo "rebooting (soft power cycle)"
+  # Newer firmware exposes this as admin_and_privacy/soft_power_cycle; this
+  # E-series lists the same "Reboot TV" menu item as Reset & Admin > service_reset.
+  if [ "$(send_action admin_and_privacy soft_power_cycle)" = "missing" ]; then
+    send_action system/reset_and_admin service_reset >/dev/null || true
+  fi
+  if wait_not_on 60; then
+    echo "set is power cycling"
+  else
+    echo "reboot sent, but the set never stopped reporting on" >&2
+    return 1
+  fi
+  if wait_state on 180; then
+    echo "display rebooted"
+  else
+    echo "reboot in progress, but the display has not reported on yet" >&2
+    return 1
+  fi
 }
 
 restart_tv() {
@@ -104,8 +152,11 @@ case "$cmd" in
     "$VIZAIO" --device "$DEVICE" power toggle >/dev/null
     echo "display toggled"
     ;;
-  restart|reboot)
+  restart)
     restart_tv
+    ;;
+  reboot)
+    reboot_tv
     ;;
   help|-h|--help)
     usage
