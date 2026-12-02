@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Control the Vizio E43-E2 display (192.168.1.138) from the command line.
+#
+#   vizio-display on         wake the display (powers on if fully off)
+#   vizio-display off        blank the panel instantly (TV stays on, audio continues)
+#   vizio-display status     print on|off
+#   vizio-display power-on   full TV power on (slow boot)
+#   vizio-display power-off  full TV standby (slow boot next time)
+#   vizio-display toggle     press power (full standby/toggle)
+#   vizio-display restart    power off, wait, power back on (clean reboot)
+#   vizio-display blank      alias for off
+#   vizio-display wake       alias for on
+#
+# Backed by vizaio (https://github.com/raman325/vizaio) and a saved device alias
+# in ~/Library/Application Support/vizaio/config.toml (mode 0600).
+set -euo pipefail
+
+VIZAIO="${VIZAIO:-$HOME/.local/bin/vizaio}"
+DEVICE="${VIZIO_DEVICE:-vizio}"
+
+usage() {
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  printf 'Backed by vizaio with the saved device alias in\n~/Library/Application Support/vizaio/config.toml (mode 0600).\n'
+}
+
+if [ ! -x "$VIZAIO" ]; then
+  echo "vizio-display: vizaio not found at $VIZAIO" >&2
+  echo "install with: pipx install 'vizaio[cli]'" >&2
+  exit 1
+fi
+
+blank_panel() {
+  # This firmware exposes the action as timers/blank_screen; newer firmware
+  # nests it under system/timers. Try the local path first, then fall back.
+  if ! "$VIZAIO" --device "$DEVICE" settings action timers blank_screen >/dev/null 2>&1; then
+    "$VIZAIO" --device "$DEVICE" settings action system/timers blank_screen >/dev/null
+  fi
+}
+
+wake_panel() {
+  local state
+  state="$("$VIZAIO" --device "$DEVICE" power state 2>/dev/null || echo unknown)"
+  if [ "$state" = "off" ]; then
+    "$VIZAIO" --device "$DEVICE" power on >/dev/null
+    echo "display powered on"
+  else
+    "$VIZAIO" --device "$DEVICE" remote send BACK >/dev/null
+    echo "display awake"
+  fi
+}
+
+wait_state() {
+  # wait_state <on|off> <timeout-seconds>; returns 0 once the panel reports it.
+  local want="$1" timeout="$2" waited=0 state
+  while [ "$waited" -lt "$timeout" ]; do
+    state="$("$VIZAIO" --device "$DEVICE" power state 2>/dev/null || echo unknown)"
+    [ "$state" = "$want" ] && return 0
+    sleep 2
+    waited=$((waited + 2))
+  done
+  return 1
+}
+
+restart_tv() {
+  echo "restarting: power off"
+  "$VIZAIO" --device "$DEVICE" power off >/dev/null
+  if ! wait_state off 20; then
+    echo "warning: panel never reported off, continuing anyway" >&2
+  fi
+  sleep 3
+  echo "restarting: power on"
+  "$VIZAIO" --device "$DEVICE" power on >/dev/null
+  if wait_state on 90; then
+    echo "display restarted"
+  else
+    echo "power on sent, but the display has not reported on yet" >&2
+    return 1
+  fi
+}
+
+cmd="${1:-help}"
+if [ $# -gt 0 ]; then shift; fi
+
+case "$cmd" in
+  on|wake)
+    wake_panel
+    ;;
+  off|blank)
+    blank_panel
+    echo "panel blanked (audio keeps playing)"
+    ;;
+  status)
+    "$VIZAIO" --device "$DEVICE" power state
+    ;;
+  power-on)
+    "$VIZAIO" --device "$DEVICE" power on >/dev/null
+    echo "display powered on (full boot)"
+    ;;
+  power-off)
+    "$VIZAIO" --device "$DEVICE" power off >/dev/null
+    echo "display off (standby)"
+    ;;
+  toggle)
+    "$VIZAIO" --device "$DEVICE" power toggle >/dev/null
+    echo "display toggled"
+    ;;
+  restart|reboot)
+    restart_tv
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    echo "vizio-display: unknown command '$cmd'" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
