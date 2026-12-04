@@ -65,6 +65,8 @@ settings paths differ by firmware — see [restart vs reboot](#restart-vs-reboot
 | `status` | Print `on` or `off` |
 | `backlight` | Print the backlight level (0–100) |
 | `backlight <0-100>` | Set the backlight |
+| `contrast` | Print the contrast level (0–100) |
+| `contrast <0-100>` | Set the contrast |
 | `auto-brightness` | Print the ambient-light sensor setting |
 | `auto-brightness off\|low\|medium\|high` | Set it |
 | `power-on` | Full TV power on (slow boot) |

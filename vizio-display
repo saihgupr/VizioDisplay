@@ -13,6 +13,8 @@
 #   vizio-display wake       alias for on
 #   vizio-display backlight  print the backlight level (0-100)
 #   vizio-display backlight 100    set the backlight
+#   vizio-display contrast   print the contrast level (0-100)
+#   vizio-display contrast 50      set the contrast
 #   vizio-display auto-brightness [off|low|medium|high]
 #                            read/set the ambient-light sensor
 #
@@ -28,7 +30,7 @@ DEVICE="${VIZIO_DEVICE:-vizio}"
 BACKLIGHT="${VIZIO_BACKLIGHT-100}"
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
   printf 'Backed by vizaio; the device alias lives in its config\n(macOS: ~/Library/Application Support/vizaio/config.toml, Linux: ~/.config/vizaio/config.toml).\n'
 }
 
@@ -38,9 +40,28 @@ if [ ! -x "$VIZAIO" ]; then
   exit 1
 fi
 
-set_backlight() {
-  # set_backlight <0-100>
-  "$VIZAIO" --device "$DEVICE" settings set picture backlight "$1" >/dev/null
+set_picture_value() {
+  # set_picture_value <setting> <0-100>
+  "$VIZAIO" --device "$DEVICE" settings set picture "$1" "$2" >/dev/null
+}
+
+apply_picture_value() {
+  # apply_picture_value <setting> [value]: with no value, print the current
+  # one; otherwise write a 0-100 picture setting and echo what was set.
+  local setting="$1" value="${2-}"
+  if [ -z "$value" ]; then
+    "$VIZAIO" --device "$DEVICE" settings get picture "$setting"
+    return 0
+  fi
+  case "$value" in
+    *[!0-9]*) echo "vizio-display: $setting takes 0-100" >&2; return 2 ;;
+  esac
+  if [ "$value" -gt 100 ]; then
+    echo "vizio-display: $setting takes 0-100" >&2
+    return 2
+  fi
+  set_picture_value "$setting" "$value"
+  echo "$setting $value"
 }
 
 auto_brightness_name() {
@@ -60,7 +81,7 @@ pin_backlight() {
   # picture settings across a power cycle, so re-assert the pinned level.
   # A set that is still booting may refuse the write; not a wake failure.
   [ -n "$BACKLIGHT" ] || return 0
-  set_backlight "$BACKLIGHT" 2>/dev/null || true
+  set_picture_value backlight "$BACKLIGHT" 2>/dev/null || true
 }
 
 blank_panel() {
@@ -174,20 +195,9 @@ case "$cmd" in
   status)
     "$VIZAIO" --device "$DEVICE" power state
     ;;
-  backlight)
-    if [ $# -eq 0 ]; then
-      "$VIZAIO" --device "$DEVICE" settings get picture backlight
-      exit 0
-    fi
-    case "$1" in
-      ''|*[!0-9]*) echo "vizio-display: backlight takes 0-100" >&2; exit 2 ;;
-    esac
-    if [ "$1" -gt 100 ]; then
-      echo "vizio-display: backlight takes 0-100" >&2
-      exit 2
-    fi
-    set_backlight "$1"
-    echo "backlight $1"
+  backlight|contrast)
+    # No argument reads the level back, a value writes it (0-100).
+    apply_picture_value "$cmd" "${1-}"
     ;;
   auto-brightness|autobrightness)
     if [ $# -eq 0 ]; then
