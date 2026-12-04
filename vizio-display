@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Control the Vizio display (192.168.1.138) from the command line.
+# Control a Vizio display from the command line.
 #
 #   vizio-display on         wake the display (powers on if fully off)
 #   vizio-display off        blank the panel instantly (TV stays on, audio continues)
@@ -16,8 +16,9 @@
 #   vizio-display auto-brightness [off|low|medium|high]
 #                            read/set the ambient-light sensor
 #
-# Backed by vizaio (https://github.com/raman325/vizaio) and a saved device alias
-# in ~/Library/Application Support/vizaio/config.toml (mode 0600).
+# Backed by vizaio (https://github.com/raman325/vizaio) and a saved device
+# alias in its config (macOS: ~/Library/Application Support/vizaio/config.toml,
+# Linux: ~/.config/vizaio/config.toml), mode 0600.
 set -euo pipefail
 
 VIZAIO="${VIZAIO:-$HOME/.local/bin/vizaio}"
@@ -28,7 +29,7 @@ BACKLIGHT="${VIZIO_BACKLIGHT-100}"
 
 usage() {
   sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
-  printf 'Backed by vizaio with the saved device alias in\n~/Library/Application Support/vizaio/config.toml (mode 0600).\n'
+  printf 'Backed by vizaio; the device alias lives in its config\n(macOS: ~/Library/Application Support/vizaio/config.toml, Linux: ~/.config/vizaio/config.toml).\n'
 }
 
 if [ ! -x "$VIZAIO" ]; then

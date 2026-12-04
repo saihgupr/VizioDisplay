@@ -1,31 +1,60 @@
 # VizioDisplay
 
-Bash CLI for a Vizio TV (192.168.1.138) over SmartCast. One command for
-waking the TV, blanking the panel while audio keeps playing, pinning the
-backlight, and doing a real reboot.
+Bash CLI for a Vizio TV over SmartCast. One command for waking the TV,
+blanking the panel while audio keeps playing, pinning the backlight, and doing
+a real reboot.
 
-Thin wrapper around [vizaio](https://github.com/raman325/vizaio).
+Thin wrapper around [vizaio](https://github.com/raman325/vizaio), so anything
+vizaio can do is still available underneath.
+
+Written against a Vizio E-series. Other SmartCast sets generally work, but the
+settings paths differ by firmware — see [restart vs reboot](#restart-vs-reboot).
 
 ## Requirements
 
-- `vizaio` on PATH at `~/.local/bin/vizaio` — `pipx install 'vizaio[cli]'`
-- A paired device alias, default `vizio`, in
-  `~/Library/Application Support/vizaio/config.toml`:
+- Python 3 and [pipx](https://pipx.pypa.io)
+- `vizaio` on PATH — `pipx install 'vizaio[cli]'`
 
-  ```toml
-  [devices.vizio]
-  host = "192.168.1.138:7345"
-  device_type = "tv"
-  auth_token = "<token>"
-  ```
+## Setup
 
-  Pair with `vizaio pair --device vizio` if the alias is missing.
+1. Put the TV and this machine on the same network, then find the set:
 
-## Install
+   ```sh
+   vizaio discover
+   ```
 
-```sh
-ln -sfn ~/Projects/CurrentProjects/VizioDisplay/vizio-display ~/.local/bin/vizio-display
-```
+2. Pair with it. The TV displays a PIN; enter it when prompted. `--save-as`
+   stores the device under the alias this script looks for:
+
+   ```sh
+   vizaio pair interactive <tv-ip> --save-as vizio
+   ```
+
+   That writes the token to vizaio's config — `~/Library/Application Support/vizaio/config.toml`
+   on macOS, `~/.config/vizaio/config.toml` on Linux — mode 0600:
+
+   ```toml
+   [devices.vizio]
+   host = "<tv-ip>:7345"
+   device_type = "tv"
+   auth_token = "<token>"
+   ```
+
+   Pair a second set under another alias and select it with `VIZIO_DEVICE`.
+
+3. Link the script somewhere on your PATH:
+
+   ```sh
+   git clone https://github.com/saihgupr/VizioDisplay.git
+   cd VizioDisplay
+   ln -sfn "$PWD/vizio-display" ~/.local/bin/vizio-display
+   ```
+
+4. Check it:
+
+   ```sh
+   vizio-display status
+   ```
 
 ## Commands
 
