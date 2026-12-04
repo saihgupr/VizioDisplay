@@ -58,23 +58,79 @@ settings paths differ by firmware — see [restart vs reboot](#restart-vs-reboot
 
 ## Commands
 
+Omit the value to read a setting, pass one to write it.
+
+### Power
+
 | Command | What it does |
 | --- | --- |
 | `on` / `wake` | Wake the panel; powers the TV on if it is fully off |
 | `off` / `blank` | Blank the panel instantly, TV stays on and audio keeps playing |
 | `status` | Print `on` or `off` |
-| `backlight` | Print the backlight level (0–100) |
-| `backlight <0-100>` | Set the backlight |
-| `contrast` | Print the contrast level (0–100) |
-| `contrast <0-100>` | Set the contrast |
-| `auto-brightness` | Print the ambient-light sensor setting |
-| `auto-brightness off\|low\|medium\|high` | Set it |
+| `summary` | Power, input, volume, mute and backlight in one call |
 | `power-on` | Full TV power on (slow boot) |
 | `power-off` | Full TV standby (slow boot next time) |
 | `toggle` | Press power |
 | `restart` | Power off, wait, power on — quick, no full boot |
 | `reboot` | Vizio's own "Reboot TV": soft power cycle, shows the logo |
+
+### Picture
+
+| Command | Range |
+| --- | --- |
+| `backlight` | 0–100 |
+| `contrast` | 0–100 |
+| `brightness` | 0–100 |
+| `color` | 0–100 |
+| `sharpness` | 0–100 |
+| `tint` | -32–32 |
+| `gamma` | 1.8, 2.0, 2.1, 2.2, 2.4 |
+| `color-temperature` | normal, cool, computer |
+| `picture-mode` | calibrated, calibrated dark, vivid, game, computer |
+| `auto-brightness` | off, low, medium, high |
+
+List values are matched case-insensitively, and the script resolves them
+against the set's own option list. That matters because this firmware
+validates literally — its default reads back as `Normal*` or `Calibrated*`,
+with the `*` included, and `normal` alone is rejected by the TV.
+
+### Input and audio
+
+| Command | What it does |
+| --- | --- |
+| `input` | Print the current input |
+| `input list` | List inputs and their names |
+| `input <name>` | Switch, e.g. `input HDMI-2` |
+| `input next` | Cycle to the next input |
+| `volume` | Print the level |
+| `volume <0-100>` | Set the level |
+| `vol+` / `vol-` | Step the volume |
+| `mute` | Print mute state |
+| `mute on` / `off` / `toggle` | Mute, unmute, or flip |
+| `app list` | List SmartCast apps |
+| `app <name>` | Launch one |
+| `sleep` | Print the sleep timer |
+| `sleep off\|30\|60\|90\|120\|180` | Set it |
+
+### Anything else
+
+| Command | What it does |
+| --- | --- |
+| `raw <category> <setting> [value]` | Read or write any exposed setting, e.g. `raw audio volume_leveling Off` |
+| `doctor` | Check vizaio, the pairing, and whether the TV answers |
 | `help` | Usage |
+
+## JSON output
+
+Read commands accept `--json` as their first argument:
+
+```sh
+vizio-display --json summary
+# {"power":"on","input":"HDMI-1","volume":0,"mute":"Off","backlight":100}
+```
+
+`status` is deliberately unchanged and still prints just `on` or `off`, so
+scripts that compare against that string keep working.
 
 ## Keeping the backlight at 100%
 
