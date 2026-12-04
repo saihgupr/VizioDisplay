@@ -118,7 +118,33 @@ with the `*` included, and `normal` alone is rejected by the TV.
 | --- | --- |
 | `raw <category> <setting> [value]` | Read or write any exposed setting, e.g. `raw audio volume_leveling Off` |
 | `doctor` | Check vizaio, the pairing, and whether the TV answers |
+| `--version` | Print the script version |
 | `help` | Usage |
+
+## Shell completion
+
+Bash and zsh completions are in `completions/`. Source one from your shell
+startup file:
+
+```sh
+# bash
+source /path/to/VizioDisplay/completions/vizio-display.bash
+
+# zsh — loads the same definitions through bashcompinit
+source /path/to/VizioDisplay/completions/vizio-display.zsh
+```
+
+With [bash-completion](https://github.com/scop/bash-completion) installed, run
+this from the clone instead and completion loads on demand:
+
+```sh
+ln -s "$PWD/completions/vizio-display.bash" \
+  ~/.local/share/bash-completion/completions/vizio-display
+```
+
+It completes the commands, plus the arguments with a fixed set: `input`,
+`mute`, `sleep`, `app`, `gamma`, `color-temperature`, `picture-mode`,
+`auto-brightness` and the `raw` categories.
 
 ## JSON output
 
@@ -131,6 +157,35 @@ vizio-display --json summary
 
 `status` is deliberately unchanged and still prints just `on` or `off`, so
 scripts that compare against that string keep working.
+
+## Home Assistant and Keyboard Maestro
+
+`status` prints a bare `on` or `off` so the set can be a binary sensor, and
+`--json summary` gives one object with everything else:
+
+```yaml
+# configuration.yaml
+command_line:
+  - binary_sensor:
+      name: Vizio Display
+      command: "/usr/local/bin/vizio-display status"
+      payload_on: "on"
+      payload_off: "off"
+      device_class: power
+      scan_interval: 30
+
+shell_command:
+  vizio_display_on: "/usr/local/bin/vizio-display on"
+  vizio_display_off: "/usr/local/bin/vizio-display off"
+```
+
+Those commands run without your login `PATH` or `HOME`, so install vizaio where
+the script finds it (`~/.local/bin/vizaio` for the user Home Assistant runs as)
+or set `VIZAIO` to its path.
+
+For Keyboard Maestro, an **Execute Shell Script** action running
+`/usr/local/bin/vizio-display on` — or `off` — is the whole macro. The entries
+under [Used by](#used-by) do exactly that.
 
 ## Keeping the backlight at 100%
 
@@ -163,6 +218,39 @@ off and come back:
 
 The socket dies mid-request while the TV reboots; that is expected and not
 reported as a failure.
+
+## Troubleshooting
+
+`vizio-display doctor` is the first thing to run: it checks vizaio, the saved
+alias, the pairing and whether the TV answers at all.
+
+**Pairing fails, or every command returns an auth error.** The set only accepts
+pairing while it is fully on, not in standby, and the PIN expires if you leave
+it too long. `vizio-display power-on`, wait for the panel, then pair again with
+`vizaio pair interactive <tv-ip> --save-as vizio`. A firmware update can
+invalidate a saved token, and re-pairing is the fix.
+
+**Commands come back `BUSY`, or nothing happens.** SmartCast queues keypresses,
+so several `vol+` in a row stack up and start colliding. Absolute writes go
+through the settings API instead: `volume 20` is one idempotent round trip.
+
+**`input next` says the set ignored it.** That is the TV dropping a remote
+keypress, not a broken install. Inputs owned by a streaming app — the Google TV
+and SmartCast ones especially — swallow `KEYLIST` navigation. Use
+`input HDMI-2`, which switches through the input API and always works.
+
+**`reboot` prints a connection error.** Expected: the socket dies mid-request
+as the set goes down. The command still waits for it to stop answering and to
+come back, and only then reports.
+
+**Backlight drifts below 100.** Auto Brightness Control turns back on after a
+picture-mode change or a factory reset, and starts dimming on its own.
+`vizio-display auto-brightness off` then `backlight 100`; see
+[Keeping the backlight at 100%](#keeping-the-backlight-at-100).
+
+**`vizio-display: vizaio not found at ...`.** vizaio is somewhere else. Install
+it with `pipx install 'vizaio[cli]'` or point at it with
+`VIZAIO=/path/to/vizaio`.
 
 ## Environment
 
