@@ -34,12 +34,34 @@ ln -sfn ~/Projects/CurrentProjects/VizioDisplay/vizio-display ~/.local/bin/vizio
 | `on` / `wake` | Wake the panel; powers the TV on if it is fully off |
 | `off` / `blank` | Blank the panel instantly, TV stays on and audio keeps playing |
 | `status` | Print `on` or `off` |
+| `backlight` | Print the backlight level (0–100) |
+| `backlight <0-100>` | Set the backlight |
+| `auto-brightness` | Print the ambient-light sensor setting |
+| `auto-brightness off\|low\|medium\|high` | Set it |
 | `power-on` | Full TV power on (slow boot) |
 | `power-off` | Full TV standby (slow boot next time) |
 | `toggle` | Press power |
 | `restart` | Power off, wait, power on — quick, no full boot |
 | `reboot` | Vizio's own "Reboot TV": soft power cycle, shows the logo |
 | `help` | Usage |
+
+## Keeping the backlight at 100%
+
+The set has an **Auto Brightness Control** ambient-light sensor
+(`picture/auto_brightness_control`). While it is Low/Medium/High the TV
+dials the backlight down on its own, which is why backlight drifts off 100.
+Turn it off once and it stops fighting you:
+
+```sh
+vizio-display auto-brightness off
+vizio-display backlight 100
+```
+
+`vizio-display backlight` reads the level back. The `picture/more_picture`
+`backlight_control` item is local dimming, not the sensor; it is already Off.
+
+`on`/`wake` also re-assert the pinned level after waking, because the set
+re-evaluates picture settings across a power cycle.
 
 ## restart vs reboot
 
@@ -59,6 +81,8 @@ reported as a failure.
 
 - `VIZIO_DEVICE` — device alias to use instead of `vizio`
 - `VIZAIO` — path to the `vizaio` binary
+- `VIZIO_BACKLIGHT` — backlight level re-asserted after a wake (default
+  `100`; set it empty to skip the re-assert)
 
 ## Used by
 
