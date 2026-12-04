@@ -347,7 +347,24 @@ case "$cmd" in
     case "${1-}" in
       "")     emit input "$(vz input current)" ;;
       list|current) vz input "$1" ;;
-      next)   vz input next >/dev/null; echo "input next" ;;
+      next)
+        # INPUT_NEXT is a keypress, and some firmware answers 200 and ignores
+        # it, so read the input back instead of reporting a change that may
+        # never have happened.
+        next_before="$(vz input current)"
+        vz input next >/dev/null || true
+        next_after="$next_before"
+        for _ in 1 2 3 4 5 6; do
+          sleep 1
+          next_after="$(vz input current)"
+          if [ "$next_after" != "$next_before" ]; then break; fi
+        done
+        if [ "$next_after" = "$next_before" ]; then
+          vid "the set ignored input next (still $next_before); use 'input <name>'"
+          exit 1
+        fi
+        emit input "$next_after"
+        ;;
       *)      vz input set "$1" >/dev/null; echo "input $1" ;;
     esac
     ;;

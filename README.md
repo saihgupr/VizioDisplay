@@ -101,7 +101,7 @@ with the `*` included, and `normal` alone is rejected by the TV.
 | `input` | Print the current input |
 | `input list` | List inputs and their names |
 | `input <name>` | Switch, e.g. `input HDMI-2` |
-| `input next` | Cycle to the next input |
+| `input next` | Cycle to the next input (errors if the set ignores it) |
 | `volume` | Print the level |
 | `volume <0-100>` | Set the level |
 | `vol+` / `vol-` | Step the volume |
