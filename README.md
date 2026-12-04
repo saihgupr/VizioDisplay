@@ -1,6 +1,6 @@
 # VizioDisplay
 
-Bash CLI for the Vizio E43-E2 (192.168.1.138) over SmartCast. One command for
+Bash CLI for a Vizio TV (192.168.1.138) over SmartCast. One command for
 waking the TV, blanking the panel while audio keeps playing, pinning the
 backlight, and doing a real reboot.
 

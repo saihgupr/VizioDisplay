@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Control the Vizio E43-E2 display (192.168.1.138) from the command line.
+# Control the Vizio display (192.168.1.138) from the command line.
 #
 #   vizio-display on         wake the display (powers on if fully off)
 #   vizio-display off        blank the panel instantly (TV stays on, audio continues)
