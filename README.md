@@ -119,3 +119,11 @@ reported as a failure.
 
 - Keyboard Maestro macros `Vizio Blacklight On` / `Vizio Blacklight Off`
 - Home Assistant scripts `vizio_display_on` / `vizio_display_off`
+
+## Support & Feedback
+
+If you encounter any issues, bugs, or have feature requests, please [open an issue on GitHub](https://github.com/saihgupr/VizioDisplay/issues).
+
+VizioDisplay is open-source and free. If you find it useful, consider giving it a star on GitHub or making a donation to support development!
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/saihgupr)
